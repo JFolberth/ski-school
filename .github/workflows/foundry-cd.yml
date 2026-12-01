@@ -1,6 +1,16 @@
 name: Foundry CD
 
 on:
+  workflow_call:
+    inputs:
+      modules-artifact-id:
+        description: Optional shared modules artifact from this run.
+        type: string
+        default: ''
+      modules-artifact-digest:
+        description: SHA-256 archive digest from the shared modules producer.
+        type: string
+        default: ''
   push:
     branches: [main]
     paths:
@@ -20,28 +30,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  toolbox-source:
-    name: Foundry toolbox source
-    uses: ./.github/workflows/reusable-foundry-toolbox-source.yml
-
   checks:
     name: Foundry checks
     permissions:
       contents: read
       id-token: write
-    uses: ./.github/workflows/reusable-terraform-checks.yml
+    uses: ./.github/workflows/foundry-ci.yml
     with:
-      terraform-root: infra/foundry
-      state-key: ski-school-foundry.tfstate
-      artifact-prefix: foundry-ci
-      require-existing-state: true
-      environments: >-
-        [{"name":"dev","state_storage_account":"saterraformstatedevswece","state_container":"tfstate","expected_resource_group":"rg-ski-foundry-dev-ncus"}]
+      modules-artifact-id: ${{ inputs.modules-artifact-id }}
+      modules-artifact-digest: ${{ inputs.modules-artifact-digest }}
 
   toolboxes:
     name: Deploy Foundry toolboxes
-    needs: [checks, deploy, toolbox-source]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.deploy.result == 'success' }}
+    needs: [checks, deploy]
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: dev
@@ -75,10 +77,10 @@ jobs:
       - name: Deploy and promote the toolbox artifact
         uses: ./.github/actions/foundry-toolbox-deploy
         with:
-          artifact-id: ${{ needs.toolbox-source.outputs.artifact-id }}
-          artifact-digest: ${{ needs.toolbox-source.outputs.artifact-digest }}
-          artifact-name: ${{ needs.toolbox-source.outputs.artifact-name }}
-          publishing-attempt: ${{ needs.toolbox-source.outputs.publishing-attempt }}
+          artifact-id: ${{ needs.checks.outputs.toolbox-artifact-id }}
+          artifact-digest: ${{ needs.checks.outputs.toolbox-artifact-digest }}
+          artifact-name: ${{ needs.checks.outputs.toolbox-artifact-name }}
+          publishing-attempt: ${{ needs.checks.outputs.toolbox-publishing-attempt }}
           environment: dev
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           project-id: /subscriptions/9a7e9255-7824-4c0d-a414-366f436f61dd/resourceGroups/rg-ski-foundry-dev-ncus/providers/Microsoft.CognitiveServices/accounts/aif-ski-foundry-dev-ncus/projects/proj-ski-foundry-dev-ncus
@@ -86,7 +88,7 @@ jobs:
   deploy:
     name: Foundry Terraform CD
     needs: checks
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.checks.result == 'success' }}
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && needs.checks.result == 'success' }}
     permissions:
       contents: read
       actions: read

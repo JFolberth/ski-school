@@ -3,6 +3,14 @@ name: Reusable Terraform checks and source
 on:
   workflow_call:
     inputs:
+      modules-artifact-id:
+        description: Optional shared modules artifact from this run; omit to publish modules.
+        type: string
+        default: ''
+      modules-artifact-digest:
+        description: SHA-256 archive digest from the shared modules producer.
+        type: string
+        default: ''
       terraform-root:
         description: Repository-relative Terraform root to check and publish.
         type: string
@@ -36,10 +44,10 @@ on:
         value: ${{ jobs.source.outputs.artifact-digest }}
       modules-artifact-id:
         description: Immutable shared modules artifact from this run.
-        value: ${{ jobs.modules.outputs.artifact-id }}
+        value: ${{ inputs.modules-artifact-id || jobs.modules.outputs.artifact-id }}
       modules-artifact-digest:
         description: SHA-256 digest of the shared modules archive.
-        value: ${{ jobs.modules.outputs.artifact-digest }}
+        value: ${{ inputs.modules-artifact-digest || jobs.modules.outputs.artifact-digest }}
       environments:
         description: Validated environment and backend manifest used by every check.
         value: ${{ jobs.checks.outputs.environments }}
@@ -50,6 +58,7 @@ permissions:
 jobs:
   modules:
     name: Shared Terraform modules
+    if: ${{ inputs.modules-artifact-id == '' }}
     uses: ./.github/workflows/reusable-terraform-modules.yml
 
   checks:
@@ -71,8 +80,9 @@ jobs:
 
   source:
     name: Publish Terraform source
+    needs: checks
     if: >-
-      ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      ${{ (contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && github.ref == 'refs/heads/main') ||
       (github.event_name == 'pull_request' &&
       !endsWith(github.actor, '[bot]') &&
       github.event.pull_request.user.type != 'Bot' &&

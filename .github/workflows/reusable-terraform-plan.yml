@@ -86,7 +86,7 @@ jobs:
     name: Validate and plan infrastructure (${{ matrix.environment.name }})
     needs: configure
     if: >-
-      ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      ${{ (contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && github.ref == 'refs/heads/main') ||
       (github.event_name == 'pull_request' &&
       !endsWith(github.actor, '[bot]') &&
       github.event.pull_request.user.type != 'Bot' &&

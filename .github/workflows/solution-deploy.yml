@@ -1,0 +1,150 @@
+name: Solution deployment and weekly checks
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 5 * * 1'
+      timezone: America/New_York
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solution-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  target:
+    name: Require main and the complete deployment target
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check entry point and deployment opt-in
+        env:
+          FRONT_DOOR_ENABLED: ${{ vars.ENABLE_GLOBAL_FRONT_DOOR_DEPLOYMENT }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/main ||
+            ( "$GITHUB_EVENT_NAME" != workflow_dispatch && "$GITHUB_EVENT_NAME" != schedule ) ]]; then
+            echo "::error::Solution runs require main and a manual or scheduled event."
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$FRONT_DOOR_ENABLED" != true ]]; then
+            echo "::error::Enable ENABLE_GLOBAL_FRONT_DOOR_DEPLOYMENT before deploying the complete solution."
+            exit 1
+          fi
+
+  modules:
+    name: Shared Terraform modules
+    needs: target
+    uses: ./.github/workflows/reusable-terraform-modules.yml
+
+  # Manual releases retain component locks, exact artifacts, and promotion checks.
+  logging:
+    needs: modules
+    if: github.event_name == 'workflow_dispatch'
+    permissions: &release-permissions
+      contents: read
+      actions: read
+      id-token: write
+    uses: ./.github/workflows/logging-cd.yml
+    with: &modules
+      modules-artifact-id: ${{ needs.modules.outputs.artifact-id }}
+      modules-artifact-digest: ${{ needs.modules.outputs.artifact-digest }}
+
+  registry:
+    needs: [modules, logging]
+    if: github.event_name == 'workflow_dispatch'
+    permissions: *release-permissions
+    uses: ./.github/workflows/registry-cd.yml
+    with: *modules
+
+  foundry:
+    needs: [modules, registry]
+    if: github.event_name == 'workflow_dispatch'
+    permissions: *release-permissions
+    uses: ./.github/workflows/foundry-cd.yml
+    with: *modules
+
+  gateway:
+    needs: [modules, foundry]
+    if: github.event_name == 'workflow_dispatch'
+    permissions: *release-permissions
+    uses: ./.github/workflows/gateway-cd.yml
+    with: *modules
+
+  backend:
+    needs: [modules, gateway]
+    if: github.event_name == 'workflow_dispatch'
+    permissions: *release-permissions
+    uses: ./.github/workflows/backend-cd.yml
+    with: *modules
+
+  frontend:
+    needs: [modules, backend]
+    if: github.event_name == 'workflow_dispatch'
+    permissions: *release-permissions
+    uses: ./.github/workflows/frontend-cd.yml
+    with: *modules
+
+  frontdoor:
+    needs: [modules, frontend]
+    if: github.event_name == 'workflow_dispatch'
+    permissions: *release-permissions
+    uses: ./.github/workflows/frontdoor-cd.yml
+    with: *modules
+
+  # Weekly roots plan independently against existing dependencies, never CD.
+  logging-checks:
+    needs: modules
+    if: github.event_name == 'schedule'
+    permissions: &plan-permissions
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/logging-ci.yml
+    with: *modules
+
+  registry-checks:
+    needs: modules
+    if: github.event_name == 'schedule'
+    permissions: *plan-permissions
+    uses: ./.github/workflows/registry-ci.yml
+    with: *modules
+
+  foundry-checks:
+    needs: modules
+    if: github.event_name == 'schedule'
+    permissions: *plan-permissions
+    uses: ./.github/workflows/foundry-ci.yml
+    with: *modules
+
+  gateway-checks:
+    needs: modules
+    if: github.event_name == 'schedule'
+    permissions: *plan-permissions
+    uses: ./.github/workflows/gateway-ci.yml
+    with: *modules
+
+  backend-checks:
+    needs: modules
+    if: github.event_name == 'schedule'
+    permissions: *plan-permissions
+    uses: ./.github/workflows/reusable-backend-checks.yml
+    with: *modules
+
+  frontend-checks:
+    needs: modules
+    if: github.event_name == 'schedule'
+    permissions: *release-permissions
+    uses: ./.github/workflows/reusable-frontend-checks.yml
+    with:
+      modules-artifact-id: ${{ needs.modules.outputs.artifact-id }}
+      modules-artifact-digest: ${{ needs.modules.outputs.artifact-digest }}
+      require-existing-state: true
+
+  frontdoor-checks:
+    needs: modules
+    if: github.event_name == 'schedule'
+    permissions: *plan-permissions
+    uses: ./.github/workflows/frontdoor-ci.yml
+    with: *modules

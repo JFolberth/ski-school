@@ -7,10 +7,10 @@ confirmation of current Azure access or state.
 
 ## Delivery architecture
 
-The CI/CD entry points are split by deployable root and source path. Pull
-requests run the matching path-filtered check workflow; pushes to `main` run
-the matching CD workflow after checks. The logging, registry, Foundry, gateway
-and global CI workflows share
+The component CI/CD entry points are split by deployable root and source path.
+Pull requests run the matching path-filtered check workflow; pushes to `main`
+run the matching CD workflow after checks. The logging, registry, Foundry,
+gateway and global CI workflows share
 [`reusable-terraform-checks.yml`](./reusable-terraform-checks.yml), which
 composes shared-module publication with root validation and planning. Their CD
 workflows pass the verified root and shared-module artifacts to
@@ -32,6 +32,78 @@ paths may not run, so the presence of its file alone does not make it an
 appropriate unconditional required check for all pull requests. The checked-in
 workflow files do not establish which repository or organization branch rules
 are active.
+
+## Full-solution workflow
+
+[`solution-deploy.yml`](./solution-deploy.yml) is the coordinated entry point
+for the existing dev environment. It has only manual and scheduled triggers.
+A manual run is restricted to `main` and deploys in this order:
+
+1. Logging
+2. Registry
+3. Foundry infrastructure and toolbox publication
+4. Gateway
+5. Backend image and agent deployment, candidate verification, and promotion
+6. Frontend and bridge image deployment
+7. Front Door
+
+This order follows explicit configuration dependencies between the separate
+Terraform roots; it is not a single Terraform state or an atomic transaction.
+The workflow produces shared Terraform modules once and passes that verified
+artifact to component workflows. It retains the component and per-state locks,
+but independent component workflows can still interleave with a solution run.
+Failures can therefore leave a partially updated environment; there is no
+automatic rollback.
+
+The ordering has these concrete prerequisites:
+
+- **Logging first:** establishes the shared monitoring workspaces whose IDs
+  the later roots receive as diagnostics or telemetry inputs.
+- **Registry second:** uses the Logging workspace for diagnostics and must
+  exist before Foundry reads its permission mode and grants the project image
+  pull access.
+- **Foundry third:** uses Logging and Registry, then creates the account,
+  project, and model deployments consumed by Gateway and Backend. Its toolbox
+  is published only after Foundry infrastructure succeeds.
+- **Gateway fourth:** registers the Foundry model provider/deployment and
+  telemetry, and creates the alias/tool servers referenced by Backend.
+  Gateway's toolbox endpoint remains pinned in `infra/gateway/dev.tfvars`.
+- **Backend fifth:** depends on the Foundry project, Registry, and Gateway
+  alias/tool servers. It deploys the hosted agent, verifies the candidate,
+  and promotes it before Frontend is configured against that agent.
+- **Frontend sixth:** uses the existing Backend agent and Registry, configures
+  its runtime identity and external ingress, and publishes the frontend and
+  bridge images. Front Door needs that ingress to exist before it can read the
+  origin FQDN.
+- **Front Door last:** reads the existing frontend ingress as its origin and
+  uses the Logging workspace for diagnostics. The frontend allowlist stays
+  static; endpoint replacement requires an approved configuration update.
+
+These are deployment dependencies, not an empty-environment bootstrap plan.
+Existing state and identity/access prerequisites must already be satisfied;
+Foundry's current inputs, for example, include Gateway and telemetry principal
+IDs. See the [full dependency rationale](../../docs/delivery.md#full-solution-deployment-order-and-prerequisites).
+
+The weekly run is Monday at 05:00 `America/New_York` (timezone-aware across
+daylight-saving changes). It calls the existing CI/check workflows for the
+components and makes independent Terraform plans against the existing dev
+environment. CI builds and uploads backend/frontend/bridge image archives and
+Foundry toolbox source artifacts to the GitHub Actions run, but does not push
+images to ACR or publish toolboxes/agent versions to Azure. The scheduled path
+does not call component CD workflows, apply Terraform, or promote backend
+traffic. Plans cannot simulate the application of upstream roots or guarantee
+that apply-time operations will succeed; they inspect existing resources and
+propose changes only. The scheduled result is CI/plan evidence, not deployment
+evidence.
+
+The solution run does not bootstrap remote state, identities, permissions,
+resource groups, or existing service prerequisites. Both modes use the
+configured remote backends; roots configured to require an existing state blob
+will fail if it is missing, and no workflow migrates state. Gateway continues
+to use the toolbox endpoint pinned in `infra/gateway/dev.tfvars`; publishing a
+newer toolbox does not automatically route Gateway to it. The frontend keeps
+its static configured Front Door origin; an endpoint replacement requires an
+approved configuration update.
 
 For resource ownership, root dependencies, regional limits, and the
 infrastructure lifecycle rationale, see the
@@ -86,8 +158,10 @@ the fresh, verified deployment plan has no changes. The job summary records
 the skip. Output-only changes still apply, and a failed plan or target check
 still fails deployment.
 
-Front Door CD has an additional caller-level opt-in and does not automatically
-deploy the frontend allowlist. Its filters, artifact chain, identity
+Front Door CD has an additional caller-level opt-in for pushes and manual
+solution deployment; the solution workflow requires that opt-in before
+starting a full manual deployment. It does not automatically deploy the
+frontend allowlist. Its filters, artifact chain, identity
 requirements, skip conditions and `ENABLE_GLOBAL_FRONT_DOOR_DEPLOYMENT` gate
 are documented in [Front Door delivery](../../docs/delivery.md#front-door-ci-and-opt-in-cd).
 

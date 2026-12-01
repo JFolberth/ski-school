@@ -52,14 +52,33 @@ recorded decision for every resource.
 | [Global Front Door](frontdoor.md) | Shared edge infrastructure in a separate resource group per environment, outside the regional frontend lifecycle: profiles, endpoints, origin groups, origins, routes and diagnostics. | Reads the existing frontend ingress and sends diagnostics to the shared Log Analytics workspace; returns endpoint hostnames for the frontend allowlist. |
 
 These seven Terraform roots have separate state, but are not independent of each
-other. Inputs and outputs are supplied explicitly: there is no automatic
-cross-root orchestration. Modules under `infra/modules/` are reusable
-implementation units, not separate deployment scopes. A typical dependency
-order is logging, registry and Foundry, gateway, backend release, frontend, then
-global. The generated Front Door hostname must also be reconciled with the
-frontend's allowlist after it is known. Check each root's prerequisites and
-grants before proceeding. Foundry and gateway identity handoffs can require
-staged changes.
+other. Inputs and outputs are supplied explicitly; Terraform does not
+automatically coordinate across roots. Modules under `infra/modules/` are
+reusable implementation units, not separate deployment scopes. The optional
+[solution workflow](../.github/workflows/solution-deploy.yml) coordinates the
+existing dev releases in this order: Logging, Registry, Foundry/toolboxes,
+Gateway, backend release, Frontend, then Front Door. It does not combine states
+or bootstrap missing resources. Its weekly run performs CI checks and
+independent plans only; it is not a simulated apply and cannot verify
+apply-time success. Standalone component workflows remain available.
+
+The sequence follows explicit inputs and live-resource lookups: Registry
+diagnostics use Logging, and Foundry reads Registry to configure project image
+pull; Gateway uses the Foundry account/model deployment and Logging telemetry;
+Backend references Foundry and Gateway resources and must expose a verified
+agent before Frontend configures its runtime access; Front Door reads the
+existing external Frontend Container App ingress. Logging therefore runs
+before its consumers, and Front Door runs after the ingress it reads. The
+[delivery guide](delivery.md#full-solution-deployment-order-and-prerequisites)
+details each stage's prerequisites. This sequence assumes pre-existing state
+and identity/access prerequisites and is not an empty-environment bootstrap
+procedure.
+
+The dev frontend has a configured static Front Door origin. The workflow
+retains that value and does not reconcile a generated hostname automatically;
+an endpoint replacement requires an approved frontend configuration update.
+Check each root's prerequisites and grants before proceeding. Foundry and
+gateway identity handoffs can require staged changes.
 
 ## Global Front Door
 

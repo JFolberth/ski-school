@@ -1,6 +1,16 @@
 name: Frontend CD
 
 on:
+  workflow_call:
+    inputs:
+      modules-artifact-id:
+        description: Optional shared modules artifact from this run.
+        type: string
+        default: ''
+      modules-artifact-digest:
+        description: SHA-256 archive digest from the shared modules producer.
+        type: string
+        default: ''
   push:
     branches: [main]
     paths:
@@ -35,11 +45,13 @@ jobs:
     uses: ./.github/workflows/reusable-frontend-checks.yml
     with:
       require-existing-state: true
+      modules-artifact-id: ${{ inputs.modules-artifact-id }}
+      modules-artifact-digest: ${{ inputs.modules-artifact-digest }}
 
   publish:
     name: Publish verified frontend images to ACR
     needs: checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: dev
@@ -153,7 +165,7 @@ jobs:
   deploy:
     name: Deploy frontend
     needs: [checks, publish]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       actions: read

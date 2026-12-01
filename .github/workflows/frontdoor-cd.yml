@@ -1,6 +1,16 @@
 name: Front Door CD
 
 on:
+  workflow_call:
+    inputs:
+      modules-artifact-id:
+        description: Optional shared modules artifact from this run.
+        type: string
+        default: ''
+      modules-artifact-digest:
+        description: SHA-256 archive digest from the shared modules producer.
+        type: string
+        default: ''
   push:
     branches: [main]
     paths:
@@ -28,19 +38,16 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: ./.github/workflows/reusable-terraform-checks.yml
+    uses: ./.github/workflows/frontdoor-ci.yml
     with:
-      terraform-root: infra/frontdoor
-      state-key: ski-school-global.tfstate
-      artifact-prefix: global-ci
-      environments: >-
-        [{"name":"dev","state_storage_account":"saterraformstatedevswece","state_container":"tfstate","expected_resource_group":"rg-ski-global-dev-gbl"}]
+      modules-artifact-id: ${{ inputs.modules-artifact-id }}
+      modules-artifact-digest: ${{ inputs.modules-artifact-digest }}
 
   deploy:
     name: Front Door Terraform CD
     needs: checks
     if: >-
-      ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' &&
       needs.checks.result == 'success' && vars.ENABLE_GLOBAL_FRONT_DOOR_DEPLOYMENT == 'true' }}
     permissions:
       contents: read

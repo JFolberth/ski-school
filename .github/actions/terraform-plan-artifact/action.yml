@@ -23,7 +23,7 @@ inputs:
     description: Resource group to verify for a root with guarded deployment; required for apply.
     default: ""
   apply:
-    description: Apply the guarded saved plan if it has changes; allowed only on a main push.
+    description: Apply the guarded saved plan if it has changes; allowed only on a main push or dispatch.
     default: "false"
   image-digest:
     description: Published container image digest for apply when the Terraform root requires one.
@@ -78,9 +78,9 @@ runs:
           echo "::error::Invalid apply, existing-state, or environment configuration."
           exit 1
         fi
-        if [[ "$APPLY" == true && ( "$GITHUB_EVENT_NAME" != push ||
+        if [[ "$APPLY" == true && ( ( "$GITHUB_EVENT_NAME" != push && "$GITHUB_EVENT_NAME" != workflow_dispatch ) ||
           "$GITHUB_REF" != refs/heads/main || -z "$EXPECTED_RESOURCE_GROUP" ) ]]; then
-          echo "::error::Apply requires an explicitly configured Terraform target and a main push."
+          echo "::error::Apply requires an explicitly configured Terraform target and a main push or dispatch."
           exit 1
         fi
         workspace=$(realpath -e -- "$GITHUB_WORKSPACE")

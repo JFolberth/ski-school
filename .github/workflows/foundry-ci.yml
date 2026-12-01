@@ -1,6 +1,44 @@
 name: Foundry CI
 
 on:
+  workflow_call:
+    inputs:
+      modules-artifact-id:
+        description: Optional shared modules artifact from this run.
+        type: string
+        default: ''
+      modules-artifact-digest:
+        description: SHA-256 archive digest from the shared modules producer.
+        type: string
+        default: ''
+    outputs:
+      toolbox-artifact-id:
+        description: Immutable toolbox source artifact ID.
+        value: ${{ jobs.toolboxes.outputs.artifact-id }}
+      toolbox-artifact-digest:
+        description: SHA-256 archive digest of the toolbox source.
+        value: ${{ jobs.toolboxes.outputs.artifact-digest }}
+      toolbox-artifact-name:
+        description: Exact toolbox artifact name.
+        value: ${{ jobs.toolboxes.outputs.artifact-name }}
+      toolbox-publishing-attempt:
+        description: Original toolbox source publishing attempt.
+        value: ${{ jobs.toolboxes.outputs.publishing-attempt }}
+      artifact-id:
+        description: Verified Terraform source artifact ID.
+        value: ${{ jobs.checks.outputs.artifact-id }}
+      artifact-digest:
+        description: SHA-256 archive digest of the Terraform source.
+        value: ${{ jobs.checks.outputs.artifact-digest }}
+      modules-artifact-id:
+        description: Shared modules artifact ID.
+        value: ${{ jobs.checks.outputs.modules-artifact-id }}
+      modules-artifact-digest:
+        description: SHA-256 archive digest of the shared modules.
+        value: ${{ jobs.checks.outputs.modules-artifact-digest }}
+      environments:
+        description: Validated environment and backend manifest.
+        value: ${{ jobs.checks.outputs.environments }}
   pull_request:
     branches: [main]
     paths:
@@ -17,8 +55,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: foundry-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: foundry-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Path-filtered workflows must not be unconditional required checks for all PRs.
 jobs:
@@ -33,6 +71,8 @@ jobs:
       id-token: write
     uses: ./.github/workflows/reusable-terraform-checks.yml
     with:
+      modules-artifact-id: ${{ inputs.modules-artifact-id }}
+      modules-artifact-digest: ${{ inputs.modules-artifact-digest }}
       terraform-root: infra/foundry
       state-key: ski-school-foundry.tfstate
       artifact-prefix: foundry-ci
