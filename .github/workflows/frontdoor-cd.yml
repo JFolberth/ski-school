@@ -48,8 +48,7 @@ jobs:
     needs: checks
     if: >-
       ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' &&
-      needs.checks.result == 'success' &&
-      (github.event_name == 'workflow_dispatch' || vars.ENABLE_GLOBAL_FRONT_DOOR_DEPLOYMENT == 'true') }}
+      needs.checks.result == 'success' }}
     permissions:
       contents: read
       actions: read

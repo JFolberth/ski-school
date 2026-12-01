@@ -147,7 +147,7 @@ The root-specific CI/CD entry points are:
 | Gateway | [`gateway-ci.yml`](../.github/workflows/gateway-ci.yml) | [`gateway-cd.yml`](../.github/workflows/gateway-cd.yml) |
 | Backend agent | [`backend-ci.yml`](../.github/workflows/backend-ci.yml) | [`backend-cd.yml`](../.github/workflows/backend-cd.yml), including candidate readiness and version promotion |
 | Frontend | [`frontend-ci.yml`](../.github/workflows/frontend-ci.yml) | [`frontend-cd.yml`](../.github/workflows/frontend-cd.yml), including verified image publication |
-| Global Front Door | [`frontdoor-ci.yml`](../.github/workflows/frontdoor-ci.yml) | [`frontdoor-cd.yml`](../.github/workflows/frontdoor-cd.yml), with an opt-in deployment gate |
+| Global Front Door | [`frontdoor-ci.yml`](../.github/workflows/frontdoor-ci.yml) | [`frontdoor-cd.yml`](../.github/workflows/frontdoor-cd.yml) |
 
 For Terraform roots, the common path-filtered workflows call
 [`reusable-terraform-checks.yml`](../.github/workflows/reusable-terraform-checks.yml),
@@ -157,8 +157,8 @@ The main-branch deploy workflow verifies the immutable source and module
 artifacts from that run, then makes a fresh plan before applying. A no-change
 plan skips apply. Backend and Frontend add image build, publication, and
 runtime-specific release checks. Foundry packages toolbox source separately
-and deploys it after its Terraform deployment succeeds. Global deployment
-requires the opt-in described in [Front Door delivery](../docs/delivery.md#front-door-ci-and-opt-in-cd).
+and deploys it after its Terraform deployment succeeds. Global delivery is
+described in [Front Door delivery](../docs/delivery.md#front-door-ci-and-cd).
 These are configuration-level descriptions, not evidence that any particular
 run succeeded.
 
