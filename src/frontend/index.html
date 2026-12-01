@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f5f7f6">
-    <title>Ski School | Michigan skiing chat</title>
+    <title>Ski School | Worldwide skiing chat</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="./styles.css">
-    <script src="./app.js" defer></script>
+    <script src="./dist/app.js" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -28,40 +28,41 @@
     <main class="chat-shell">
       <div class="demo-banner">
         <span class="demo-badge">AI chat</span>
-        <p>Ask about Michigan skiing. Live resort and weather data are not connected.</p>
+        <p>Explore ski resorts worldwide. Check each answer's sources, report times, and data availability.</p>
       </div>
 
       <section id="welcome" class="welcome" aria-labelledby="welcome-title">
-        <p class="eyebrow">MICHIGAN, ONE CONVERSATION AT A TIME</p>
+        <p class="eyebrow">THE WORLD'S SLOPES, ONE CONVERSATION AT A TIME</p>
         <h1 id="welcome-title">Your next ski day<br>starts here.</h1>
-        <p class="welcome-copy">A simple place to talk Michigan resorts, locations, and snow conditions. What would you like to explore?</p>
+        <p class="welcome-copy">A simple place to explore ski resorts, locations, and snow conditions around the world. Where would you like to ski?</p>
         <div class="suggestions" aria-label="Suggested prompts">
-          <button class="suggestion" type="button" data-prompt="Help me explore Michigan ski resorts.">
+          <button class="suggestion" type="button" data-prompt="Help me explore ski resorts around the world. Ask me about my preferred region and skiing ability.">
             <span class="suggestion-category">FIND YOUR HILL</span>
-            <span>Explore Michigan resorts <span aria-hidden="true">&rarr;</span></span>
+            <span>Explore resorts worldwide <span aria-hidden="true">&rarr;</span></span>
           </button>
-          <button class="suggestion" type="button" data-prompt="What should I check about snow conditions in Michigan?">
+          <button class="suggestion" type="button" data-prompt="What should I check about snow conditions before choosing a ski resort?">
             <span class="suggestion-category">KNOW THE SNOW</span>
             <span>Talk snow conditions <span aria-hidden="true">&rarr;</span></span>
           </button>
-          <button class="suggestion" type="button" data-prompt="Help me narrow down a skiing location in Michigan.">
-            <span class="suggestion-category">STAY CLOSER</span>
+          <button class="suggestion" type="button" data-prompt="Help me narrow down a skiing location. Ask me which country or region I want to explore.">
+            <span class="suggestion-category">FIND YOUR NEXT ADVENTURE</span>
             <span>Find a skiing location <span aria-hidden="true">&rarr;</span></span>
           </button>
         </div>
-        <p class="welcome-note">Just Michigan skiing. No account needed.</p>
+        <p class="welcome-note">Skiing without borders. No account needed.</p>
       </section>
 
       <section id="conversation" class="conversation" aria-label="Chat conversation" hidden>
-        <h1 class="sr-only">Michigan skiing chat</h1>
-        <div id="messages" role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions"></div>
+        <h1 class="sr-only">Worldwide skiing chat</h1>
+        <div id="messages" role="log" aria-label="Messages" aria-live="off"></div>
       </section>
 
       <div class="composer-area">
         <p id="reply-status" class="reply-status" role="status" aria-live="polite"></p>
         <form id="chat-form" class="composer">
-          <label class="sr-only" for="message">Your message about Michigan skiing</label>
-          <textarea id="message" name="message" rows="2" maxlength="2000" placeholder="Ask about Michigan skiing..." aria-describedby="composer-help" required></textarea>
+          <label class="sr-only" for="message">Your message about skiing</label>
+          <textarea id="message" name="message" rows="2" maxlength="2000" placeholder="Ask about a ski resort anywhere..." aria-describedby="composer-help" required></textarea>
+          <button id="stop" class="stop-button" type="button" hidden>Stop</button>
           <button id="send" class="send-button" type="submit" aria-label="Send message" disabled>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -70,12 +71,12 @@
         </form>
         <div id="composer-help" class="composer-help">
           <span>Enter to send. Shift + Enter for a new line.</span>
-          <span>AI can make mistakes. Live data unavailable.</span>
+          <span>AI can make mistakes. Check sources and report times.</span>
         </div>
       </div>
     </main>
     <footer class="site-footer">
-      <div>MADE FOR MICHIGAN WINTERS <span aria-hidden="true">/</span> SKI SCHOOL</div>
+      <div>MADE FOR THE WORLD'S SLOPES <span aria-hidden="true">/</span> SKI SCHOOL</div>
       <div class="deployment-info" aria-label="Deployment information">
         <span>Image: <span id="deployment-image">Unavailable</span></span>
         <span>Last deployed: <time id="deployment-time">Unavailable</time></span>
