@@ -15,7 +15,9 @@ from time import perf_counter
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
-from agent_framework import Agent, Content, MCPStreamableHTTPTool
+from agent_framework import (
+    Agent, ChatContext, ChatMiddleware, ChatResponse, ChatResponseUpdate, Content, MCPStreamableHTTPTool,
+)
 from agent_framework.openai import OpenAIChatClient
 from agent_framework_foundry_hosting import ResponsesHostServer
 from azure.ai.agentserver.responses import CreateResponse, ResponseContext
@@ -74,6 +76,34 @@ class GatewayMCPServer:
 
 
 attribution: ContextVar[ModelAttribution | None] = ContextVar("model_attribution", default=None)
+
+
+class RequireCompletedModelStream(ChatMiddleware):
+    async def process(self, context: ChatContext, call_next: Callable[[], Awaitable[None]]) -> None:
+        if context.stream:
+            completed = False
+
+            def check_update(update: ChatResponseUpdate) -> ChatResponseUpdate:
+                nonlocal completed
+                kind = getattr(update.raw_representation, "type", None)
+                if kind in ("error", "response.failed", "response.incomplete", "response.cancelled"):
+                    LOG.warning("Model stream did not complete: event=%s", kind)
+                    raise RuntimeError("Model response did not complete.")
+                if kind == "response.completed":
+                    completed = True
+                return update
+
+            def check_result(response: ChatResponse[Any]) -> ChatResponse[Any]:
+                if not completed:
+                    LOG.warning("Model stream ended without a completion event")
+                    raise RuntimeError("Model stream ended before completion.")
+                return response
+
+            # The pinned client otherwise normalizes failed/truncated streams into a
+            # final chat result, allowing the host to label a partial answer completed.
+            context.stream_transform_hooks.append(check_update)
+            context.stream_result_hooks.append(check_result)
+        await call_next()
 
 
 def annotate_response(event: Any, model: str | None) -> Any:
@@ -645,6 +675,7 @@ def create_server() -> ResponsesHostServer:
     def create_agent() -> Agent:
         return Agent(
             client=client,
+            middleware=[RequireCompletedModelStream()],
             name="michigan-skiing",
             instructions=INSTRUCTIONS + "\nCurrent UTC date/time: " + datetime.now(UTC).isoformat(timespec="minutes"),
             tools=[

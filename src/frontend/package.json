@@ -1,0 +1,16 @@
+{
+  "name": "ski-school-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild app.js --bundle --format=iife --target=es2022 --minify --outfile=dist/app.js",
+    "check": "node --check app.js"
+  },
+  "dependencies": {
+    "dompurify": "3.5.0",
+    "marked": "18.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
