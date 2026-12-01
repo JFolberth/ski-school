@@ -203,13 +203,12 @@ async def trace_chat(request: Request, call_next):
         record_exception=False,
         set_status_on_exception=False,
     ) as span:
-        result = None
         try:
             result = await call_next(request)
-        finally:
-            if result is None:
-                span.set_status(trace.StatusCode.ERROR)
-                LOG.error("Chat request failed unexpectedly")
+        except BaseException:
+            span.set_status(trace.StatusCode.ERROR)
+            LOG.error("Chat request failed unexpectedly")
+            raise
         span.set_attribute("http.status_code", result.status_code)
         span.set_status(trace.StatusCode.ERROR if result.status_code >= 500 else trace.StatusCode.OK)
         return result
