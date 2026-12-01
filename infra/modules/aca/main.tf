@@ -41,10 +41,15 @@ resource "azapi_resource" "application_insights" {
   location  = var.location
   tags      = local.tags
 
+  response_export_values = [
+    "properties.ConnectionString",
+  ]
+
   body = {
     kind = "web"
     properties = {
       Application_Type    = "web"
+      DisableLocalAuth    = true
       Flow_Type           = "Bluefield"
       IngestionMode       = "LogAnalytics"
       Request_Source      = "rest"
@@ -120,8 +125,7 @@ resource "azapi_resource" "acr_pull_role_assignment" {
 }
 
 resource "azapi_resource" "container_app" {
-  # Newest containerApps API covered by AzAPI 2.13.0's embedded schema.
-  # Newer 2026-07-01 is published but not embedded; no schema exception.
+  # Retain this workload's existing API; bridge telemetry only changes env.
   type      = "Microsoft.App/containerApps@2026-01-01"
   name      = "${local.base_name}-ui"
   parent_id = var.resource_group_id
@@ -240,6 +244,12 @@ resource "azapi_resource" "container_app" {
             name  = "bridge"
             env = [
               {
+                # Routing metadata only; Python supplies ManagedIdentityCredential
+                # through azure_monitor_exporter_credential for authentication.
+                name  = "APPLICATIONINSIGHTS_CONNECTION_STRING"
+                value = sensitive(azapi_resource.application_insights.output.properties.ConnectionString)
+              },
+              {
                 name  = "BRIDGE_ALLOWED_ORIGINS"
                 value = jsonencode(var.bridge_allowed_origins)
               },
@@ -250,6 +260,10 @@ resource "azapi_resource" "container_app" {
               {
                 name  = "FOUNDRY_AGENT_BASE_URL"
                 value = trimsuffix(var.foundry_agent_base_url, "/")
+              },
+              {
+                name  = "OTEL_SERVICE_NAME"
+                value = "ski-school-bridge"
               }
             ]
             # The image binds 127.0.0.1:8089 for Nginx in the same replica.
@@ -308,6 +322,23 @@ resource "azapi_resource" "container_app" {
         "/api/projects/${split("/", var.foundry_agent_resource_id)[10]}/agents/${split("/", var.foundry_agent_resource_id)[12]}/endpoint/protocols/openai"
       ), false)
       error_message = "The endpoint project and agent names must match the configured agent RBAC scope."
+    }
+  }
+}
+
+resource "azapi_resource" "application_insights_publisher" {
+  type      = "Microsoft.Authorization/roleAssignments@2022-04-01"
+  name      = uuidv5("dns", "${azapi_resource.application_insights.id}/${azapi_resource.container_app.identity[0].principal_id}/monitoring-metrics-publisher")
+  parent_id = azapi_resource.application_insights.id
+
+  # Grant the existing Container App system identity publishing at component scope.
+  # https://learn.microsoft.com/azure/azure-monitor/app/azure-ad-authentication
+  body = {
+    properties = {
+      principalId   = azapi_resource.container_app.identity[0].principal_id
+      principalType = "ServicePrincipal"
+      # Monitoring Metrics Publisher
+      roleDefinitionId = "${join("/", slice(split("/", var.resource_group_id), 0, 3))}/providers/Microsoft.Authorization/roleDefinitions/3913510d-42f4-4e42-8a64-420c390055eb"
     }
   }
 }

@@ -14,6 +14,6 @@ output "container_app_url" {
 }
 
 output "runtime_principal_id" {
-  description = "System-assigned runtime principal granted access only to the configured existing Foundry agent."
+  description = "System-assigned runtime principal granted access to the configured Foundry agent and telemetry publishing on this Application Insights component."
   value       = azapi_resource.container_app.identity[0].principal_id
 }
