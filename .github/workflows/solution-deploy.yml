@@ -15,22 +15,16 @@ concurrency:
 
 jobs:
   target:
-    name: Require main and the complete deployment target
+    name: Require main and a supported solution event
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check entry point and deployment opt-in
-        env:
-          FRONT_DOOR_ENABLED: ${{ vars.ENABLE_GLOBAL_FRONT_DOOR_DEPLOYMENT }}
+      - name: Validate solution event
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" != refs/heads/main ||
             ( "$GITHUB_EVENT_NAME" != workflow_dispatch && "$GITHUB_EVENT_NAME" != schedule ) ]]; then
             echo "::error::Solution runs require main and a manual or scheduled event."
-            exit 1
-          fi
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$FRONT_DOOR_ENABLED" != true ]]; then
-            echo "::error::Enable ENABLE_GLOBAL_FRONT_DOOR_DEPLOYMENT before deploying the complete solution."
             exit 1
           fi
 

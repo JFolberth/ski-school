@@ -90,11 +90,11 @@ behavior. Separate root plans cannot model resources that another root would
 create. A successful scheduled run is evidence that the checks and plans
 passed, not that a deployment would succeed.
 
-Manual solution deployment requires the Front Door opt-in described below.
-Both modes require the configured remote backends, identities, permissions,
-and service prerequisites. Some roots additionally require their state blob to
-exist before planning or deployment; the workflow does not bootstrap backends,
-create missing state blobs, or migrate state.
+Manual solution deployment includes Front Door without the push-workflow
+opt-in. Both modes require the configured remote backends, identities,
+permissions, and service prerequisites. Some roots additionally require their
+state blob to exist before planning or deployment; the workflow does not
+bootstrap backends, create missing state blobs, or migrate state.
 Gateway continues using the toolbox endpoint pinned in `infra/gateway/dev.tfvars`.
 The frontend retains its configured static Front Door origin; changing the
 Front Door endpoint requires a separate approved configuration update.
@@ -149,16 +149,16 @@ state blob; it never migrates state automatically. Caller concurrency does
 not cancel an in-progress run; plan and deploy also share a concurrency group
 derived from the repository, backend coordinates and state key.
 
-The Front Door CD deploy job requires successful checks **and**
-`ENABLE_GLOBAL_FRONT_DOOR_DEPLOYMENT == 'true'` on a main push or a manual
-solution run; otherwise it is skipped. The solution workflow fails its
-preflight when the opt-in is absent, rather than reporting a complete
-deployment after skipping Front Door. The condition is evaluated on the
-caller job, before the called deployment job selects an environment, so
-configure this opt-in as a repository or organization variable available to
-the caller, not solely as a `dev` environment variable. The setting's actual
-value is not in this repository. This gate does not stop preceding checks and
-authenticated plans, and it does not gate the separate frontend workflow.
+The Front Door CD deploy job requires successful checks and
+`ENABLE_GLOBAL_FRONT_DOOR_DEPLOYMENT == 'true'` for an automatic main push.
+When called by the manual solution workflow on `main`, it deploys Front Door
+after successful checks regardless of that variable, so the complete
+deployment is not silently partial. The push condition is evaluated on the
+caller job, before the called deployment job selects an environment; configure
+the opt-in as a repository or organization variable available to the caller,
+not solely as a `dev` environment variable. The setting's actual value is not
+in this repository. Neither this gate nor the manual solution path gates the
+separate frontend workflow.
 
 The [deployment callee](../.github/workflows/reusable-terraform-deploy.yml)
 receives source and module artifact IDs, SHA-256 digests and the validated

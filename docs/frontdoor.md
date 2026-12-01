@@ -115,10 +115,11 @@ an endpoint can interrupt traffic or invalidate that allowlist; a global-only
 change does not automatically deploy the frontend.
 
 The [Front Door CI and CD workflows](delivery.md#front-door-ci-and-opt-in-cd) check
-the global root. The CD deployment job is opt-in via
-`ENABLE_GLOBAL_FRONT_DOOR_DEPLOYMENT`; neither a workflow configuration nor a
-Terraform output proves a deployment succeeded. See [delivery](delivery.md)
-for state, prerequisites and approval requirements.
+the global root. Automatic main-push deployment is opt-in via
+`ENABLE_GLOBAL_FRONT_DOOR_DEPLOYMENT`; a manual full-solution run deploys Front
+Door after successful checks without that opt-in. Neither workflow
+configuration nor a Terraform output proves a deployment succeeded. See
+[delivery](delivery.md) for state, prerequisites and approval requirements.
 
 The Front Door modules specify `Microsoft.Cdn` API `2026-10-01` and the root
 locks [AzAPI 2.14.0](../infra/frontdoor/.terraform.lock.hcl). The

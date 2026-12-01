@@ -159,9 +159,9 @@ the skip. Output-only changes still apply, and a failed plan or target check
 still fails deployment.
 
 Front Door CD has an additional caller-level opt-in for pushes and manual
-solution deployment; the solution workflow requires that opt-in before
-starting a full manual deployment. It does not automatically deploy the
-frontend allowlist. Its filters, artifact chain, identity
+solution deployment: automatic pushes require the opt-in, while a manual
+solution run deploys Front Door after successful checks without it. It does not
+automatically deploy the frontend allowlist. Its filters, artifact chain, identity
 requirements, skip conditions and `ENABLE_GLOBAL_FRONT_DOOR_DEPLOYMENT` gate
 are documented in [Front Door delivery](../../docs/delivery.md#front-door-ci-and-opt-in-cd).
 
