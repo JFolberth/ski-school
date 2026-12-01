@@ -1,6 +1,16 @@
 name: Logging CD
 
 on:
+  workflow_call:
+    inputs:
+      modules-artifact-id:
+        description: Optional shared modules artifact from this run.
+        type: string
+        default: ''
+      modules-artifact-digest:
+        description: SHA-256 archive digest from the shared modules producer.
+        type: string
+        default: ''
   push:
     branches: [main]
     paths:
@@ -20,18 +30,15 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: ./.github/workflows/reusable-terraform-checks.yml
+    uses: ./.github/workflows/logging-ci.yml
     with:
-      terraform-root: infra/logging
-      state-key: ski-school-logging.tfstate
-      artifact-prefix: logging-ci
-      environments: >-
-        [{"name":"dev","state_storage_account":"saterraformstatedevswece","state_container":"tfstate","expected_resource_group":"rg-ski-logs-dev-ncus"}]
+      modules-artifact-id: ${{ inputs.modules-artifact-id }}
+      modules-artifact-digest: ${{ inputs.modules-artifact-digest }}
 
   deploy:
     name: Logging Terraform CD
     needs: checks
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.checks.result == 'success' }}
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && needs.checks.result == 'success' }}
     permissions:
       contents: read
       actions: read

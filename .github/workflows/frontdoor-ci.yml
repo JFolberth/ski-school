@@ -1,6 +1,32 @@
 name: Front Door CI
 
 on:
+  workflow_call:
+    inputs:
+      modules-artifact-id:
+        description: Optional shared modules artifact from this run.
+        type: string
+        default: ''
+      modules-artifact-digest:
+        description: SHA-256 archive digest from the shared modules producer.
+        type: string
+        default: ''
+    outputs:
+      artifact-id:
+        description: Verified Terraform source artifact ID.
+        value: ${{ jobs.checks.outputs.artifact-id }}
+      artifact-digest:
+        description: SHA-256 archive digest of the Terraform source.
+        value: ${{ jobs.checks.outputs.artifact-digest }}
+      modules-artifact-id:
+        description: Shared modules artifact ID.
+        value: ${{ jobs.checks.outputs.modules-artifact-id }}
+      modules-artifact-digest:
+        description: SHA-256 archive digest of the shared modules.
+        value: ${{ jobs.checks.outputs.modules-artifact-digest }}
+      environments:
+        description: Validated environment and backend manifest.
+        value: ${{ jobs.checks.outputs.environments }}
   pull_request:
     branches: [main]
     paths:
@@ -19,7 +45,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: global-ci-${{ github.event.pull_request.number || github.ref }}
+  group: global-ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: false
 
 # Path-filtered workflows must not be unconditional required checks for all PRs.
@@ -31,6 +57,8 @@ jobs:
       id-token: write
     uses: ./.github/workflows/reusable-terraform-checks.yml
     with:
+      modules-artifact-id: ${{ inputs.modules-artifact-id }}
+      modules-artifact-digest: ${{ inputs.modules-artifact-digest }}
       terraform-root: infra/frontdoor
       state-key: ski-school-global.tfstate
       artifact-prefix: global-ci

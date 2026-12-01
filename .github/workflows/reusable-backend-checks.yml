@@ -2,6 +2,15 @@ name: Reusable backend checks
 
 on:
   workflow_call:
+    inputs:
+      modules-artifact-id:
+        description: Optional shared modules artifact from this run; omit to publish modules.
+        type: string
+        default: ''
+      modules-artifact-digest:
+        description: SHA-256 archive digest from the shared modules producer.
+        type: string
+        default: ''
     outputs:
       image-artifact-id:
         description: Immutable archive ID of the tested backend image.
@@ -84,6 +93,8 @@ jobs:
       id-token: write
     uses: ./.github/workflows/reusable-terraform-checks.yml
     with:
+      modules-artifact-id: ${{ inputs.modules-artifact-id }}
+      modules-artifact-digest: ${{ inputs.modules-artifact-digest }}
       terraform-root: infra/backend
       state-key: ski-school-backend.tfstate
       artifact-prefix: backend-ci
