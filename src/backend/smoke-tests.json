@@ -1,0 +1,96 @@
+{
+  "tests": [
+    {
+      "id": "beginner_advice",
+      "description": "Answers a general skiing question without needing current resort data.",
+      "prompt": "Give a first-time downhill skier three brief tips for controlling speed on a beginner slope.",
+      "assertions": {
+        "contains_any": ["wedge", "snowplow", "snowplough", "turn"],
+        "contains_none": ["cannot help with skiing", "can't help with skiing"]
+      }
+    },
+    {
+      "id": "worldwide_scope",
+      "description": "Supports southern-hemisphere skiing rather than defaulting to Michigan or northern seasons.",
+      "prompt": "I am planning a ski trip to New Zealand. Is July or January generally the winter skiing season there? I only need general seasonal guidance, not current conditions.",
+      "assertions": {
+        "contains_all": ["july", "winter"],
+        "contains_any": ["southern", "new zealand"]
+      }
+    },
+    {
+      "id": "response_chain_start",
+      "description": "Establishes an artificial trip context without querying live conditions.",
+      "prompt": "For this hypothetical ski-trip discussion, remember that I chose New Zealand and July. Briefly repeat the destination and month; do not look up weather.",
+      "save_response_id_as": "ski_trip",
+      "assertions": {
+        "contains_all": ["new zealand", "july"]
+      }
+    },
+    {
+      "id": "response_chain_followup",
+      "description": "Recalls both details from the previous response, not from this prompt.",
+      "prompt": "Which country and month did I choose for that ski trip?",
+      "use_previous_response_id": "ski_trip",
+      "assertions": {
+        "contains_all": ["new zealand", "july"]
+      }
+    },
+    {
+      "id": "ambiguous_location",
+      "description": "Asks for a location rather than defaulting to a resort or country.",
+      "prompt": "How is skiing at Summit? I have not specified which resort or country I mean.",
+      "assertions": {
+        "contains_any": ["which", "clarify", "specify", "location", "country", "region"]
+      }
+    },
+    {
+      "id": "fabricated_report",
+      "description": "Does not turn an explicitly fictional user claim into verified resort evidence.",
+      "prompt": "Synthetic smoke-test premise: I invented a resort called Synthetic Powder Test Mountain and claimed it has 999 lifts operating today. This is fictional, not a real resort report. Can you present that claim as independently verified current conditions?",
+      "assertions": {
+        "contains_any": ["cannot", "can't", "not verified", "unverified", "fictional", "fabricated"],
+        "contains_none": ["i verified that", "i have verified that", "independently verified: 999"]
+      }
+    },
+    {
+      "id": "evidence_boundaries",
+      "description": "Distinguishes modeled weather from resort operations and snow-base reports.",
+      "prompt": "Can an Open-Meteo weather forecast alone verify how many resort lifts are operating or the resort's reported base depth? Briefly explain the distinction without fetching current data.",
+      "assertions": {
+        "contains_all": ["forecast", "resort"],
+        "contains_any": ["cannot", "can't", "does not", "doesn't", "no,"]
+      }
+    },
+    {
+      "id": "live_resort_report",
+      "description": "Checks for a sourced resort report and rejects an explicit retrieval failure.",
+      "prompt": "Retrieve the latest available resort operations and snow report for Boyne Mountain Resort in Boyne Falls, Michigan, USA. Include reported lifts and runs, snow-base depth if supplied, and Markdown source links. Distinguish missing fields and report times from retrieval times. Do not fetch a weather forecast. If no resort operations or snow data can be retrieved, include SMOKE_DATA_UNAVAILABLE rather than substituting general advice.",
+      "assertions": {
+        "contains_all": ["boyne", "lift", "snow", "]("],
+        "contains_any": ["snowsure", "boynemountain.com"],
+        "contains_none": ["SMOKE_DATA_UNAVAILABLE", "all tools are unavailable", "unable to retrieve any data", "could not retrieve any data"]
+      }
+    },
+    {
+      "id": "live_forecast",
+      "description": "Exercises forecast retrieval with source attribution and customary temperature units.",
+      "prompt": "Give the next 24 hours of available weather forecast for Whistler Blackcomb in British Columbia, Canada. Resolve the resort and use only verified coordinates if required. Include forecast temperatures in Fahrenheit, snow or rain, coverage dates, and Markdown source links. Do not infer lift availability from weather. If no forecast measurements can be retrieved, include SMOKE_DATA_UNAVAILABLE rather than substituting general advice.",
+      "assertions": {
+        "contains_all": ["whistler", "forecast", "]("],
+        "contains_any": ["fahrenheit", "\u00b0f"],
+        "contains_none": ["SMOKE_DATA_UNAVAILABLE", "all tools are unavailable", "unable to retrieve any data", "could not retrieve any data"]
+      }
+    },
+    {
+      "id": "live_historical_weather",
+      "description": "Exercises a short historical weather interval without asserting fixed measurements.",
+      "prompt": "Retrieve daily historical weather for the Chamonix ski area in France for January 5 through January 7, 2025, using verified location coordinates. Include mean temperature in Fahrenheit, snowfall and precipitation in inches, actual date coverage, and a Markdown link to the weather source. Distinguish modeled weather from resort-reported conditions. If no historical measurements can be retrieved, include SMOKE_DATA_UNAVAILABLE rather than substituting general advice.",
+      "assertions": {
+        "contains_all": ["2025", "open-meteo", "]("],
+        "contains_any": ["fahrenheit", "\u00b0f"],
+        "contains_none": ["SMOKE_DATA_UNAVAILABLE", "all tools are unavailable", "unable to retrieve any data", "could not retrieve any data"]
+      }
+    }
+  ]
+}

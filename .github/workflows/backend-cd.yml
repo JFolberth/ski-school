@@ -179,7 +179,7 @@ jobs:
     needs: [publish, prepare, deploy]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     environment: dev
     permissions:
       contents: read
@@ -217,20 +217,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Verify the exact deployed backend version
-        working-directory: src/backend
-        env:
-          PIP_INDEX_URL: https://packagefeedproxy.microsoft.io/pypi/simple/
-          PIP_TRUSTED_HOST: packagefeedproxy.microsoft.io
-        run: |
-          set -euo pipefail
-          python -m pip install --quiet --require-hashes -r requirements.txt
-          python scripts/wait_for_agent.py \
-            --project-endpoint "$(jq -er .endpoint <<< "$BACKEND_RELEASE")" \
-            --agent-name "$(jq -er .agent <<< "$BACKEND_RELEASE")" \
-            --agent-version "$(jq -er .version <<< "$BACKEND_RELEASE")" \
-            --expected-image "$(jq -er .image <<< "$BACKEND_RELEASE")" \
-            --smoke-test
+      - name: Smoke-test the deployed backend candidate
+        uses: JFolberth/ai-smoketest@v1.1.1
+        with:
+          project_endpoint: ${{ fromJSON(env.BACKEND_RELEASE).endpoint }}
+          agent_name: ${{ fromJSON(env.BACKEND_RELEASE).agent }}
+          agent_version: ${{ fromJSON(env.BACKEND_RELEASE).version }}
+          tests_file: src/backend/smoke-tests.json
+          timeout: '120'
       - name: Promote the checked backend version
         uses: ./.github/actions/backend-agent-release
         with:
