@@ -49,6 +49,35 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Validate the smoke-test catalog offline
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          tests = json.loads(Path("src/backend/smoke-tests.json").read_text())["tests"]
+          assert isinstance(tests, list) and tests, "Catalog must contain tests."
+          ids, responses = set(), set()
+          for test in tests:
+              test_id = test["id"]
+              assert isinstance(test_id, str) and test_id.strip() and test_id not in ids, "Invalid or duplicate test ID."
+              ids.add(test_id)
+              assert isinstance(test["prompt"], str) and test["prompt"].strip(), test_id
+              assertions = test["assertions"]
+              assert isinstance(assertions, dict) and assertions, test_id
+              assert set(assertions) <= {"contains_any", "contains_all", "contains_none"}, test_id
+              assert assertions.get("contains_any") or assertions.get("contains_all"), test_id
+              for terms in assertions.values():
+                  assert isinstance(terms, list) and terms, test_id
+                  assert all(isinstance(term, str) and term.strip() for term in terms), test_id
+              if "use_previous_response_id" in test:
+                  assert test["use_previous_response_id"] in responses, test_id
+              if "save_response_id_as" in test:
+                  key = test["save_response_id_as"]
+                  assert isinstance(key, str) and key.strip() and key not in responses, test_id
+                  responses.add(key)
+          print(f"Validated {len(tests)} smoke prompts and their response-chain references.")
+          PY
       - id: build
         uses: ./.github/actions/build-image-artifact
         with:
