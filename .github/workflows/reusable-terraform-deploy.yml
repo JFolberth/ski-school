@@ -93,7 +93,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ inputs.artifact-id }}
           ARTIFACT_DIGEST: ${{ inputs.artifact-digest }}
-          ARTIFACT_NAME: ${{ inputs.artifact-prefix }}-terraform-source-${{ github.run_id }}-${{ github.run_attempt }}
+          ARTIFACT_PREFIX: ${{ inputs.artifact-prefix }}
           MODULES_ARTIFACT_ID: ${{ inputs.modules-artifact-id }}
           MODULES_ARTIFACT_DIGEST: ${{ inputs.modules-artifact-digest }}
           STATE_KEY: ${{ inputs.state-key }}
@@ -106,25 +106,44 @@ jobs:
           export GH_HOST="${GITHUB_SERVER_URL#https://}"
           for kind in source modules; do
             if [[ "$kind" == source ]]; then
-              id="$ARTIFACT_ID"; digest="$ARTIFACT_DIGEST"; name="$ARTIFACT_NAME"
+              id="$ARTIFACT_ID"; digest="$ARTIFACT_DIGEST"
+              prefix="$ARTIFACT_PREFIX-terraform-source-$GITHUB_RUN_ID-"
             else
               id="$MODULES_ARTIFACT_ID"; digest="$MODULES_ARTIFACT_DIGEST"
-              name="terraform-modules-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+              prefix="terraform-modules-$GITHUB_RUN_ID-"
             fi
             if [[ ! "$id" =~ ^[0-9]+$ || ! "$digest" =~ ^[a-f0-9]{64}$ ]]; then
               echo "::error::Successful CI must supply exact artifact IDs and SHA-256 digests."
               exit 1
             fi
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
-              jq -e --arg id "$id" --arg digest "$digest" --arg name "$name" '
-                (.id | tostring) == $id and .name == $name and .expired == false and
-                .digest == ("sha256:" + $digest) and
-                (.workflow_run.id | tostring) == env.GITHUB_RUN_ID and
-                .workflow_run.head_sha == env.GITHUB_SHA and
-                .workflow_run.head_branch == "main"
-              ' > /dev/null
+            if ! publishing_attempt=$(
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
+                jq -er --arg id "$id" --arg digest "$digest" --arg prefix "$prefix" '
+                  select(
+                    (.id | tostring) == $id and .expired == false and
+                    .digest == ("sha256:" + $digest) and
+                    (.workflow_run.id | tostring) == env.GITHUB_RUN_ID and
+                    .workflow_run.head_sha == env.GITHUB_SHA and
+                    .workflow_run.head_branch == "main"
+                  ) |
+                  .name | select(startswith($prefix)) | ltrimstr($prefix) |
+                  select(test("^[1-9][0-9]*$")) |
+                  select(tonumber <= (env.GITHUB_RUN_ATTEMPT | tonumber))
+                '
+            ); then
+              echo "::error::Terraform $kind artifact metadata does not match the successful CI publication."
+              exit 1
+            fi
+            if [[ "$kind" == source ]]; then
+              export SOURCE_PUBLISHING_ATTEMPT="$publishing_attempt"
+            else
+              export MODULES_PUBLISHING_ATTEMPT="$publishing_attempt"
+            fi
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$directory/$kind.zip"
-            [[ "$(sha256sum "$directory/$kind.zip" | cut -d ' ' -f 1)" == "$digest" ]]
+            if [[ "$(sha256sum "$directory/$kind.zip" | cut -d ' ' -f 1)" != "$digest" ]]; then
+              echo "::error::Terraform $kind artifact archive failed SHA-256 verification."
+              exit 1
+            fi
           done
           export ARCHIVE_DIRECTORY="$directory"
           python3 - <<'PY'
@@ -184,8 +203,9 @@ jobs:
                       raise SystemExit("Artifact is missing required deployment source.")
                   expected = {key: os.environ[value] for key, value in {
                       "repository": "GITHUB_REPOSITORY", "sha": "GITHUB_SHA",
-                      "run_id": "GITHUB_RUN_ID", "run_attempt": "GITHUB_RUN_ATTEMPT",
+                      "run_id": "GITHUB_RUN_ID",
                   }.items()}
+                  expected["run_attempt"] = os.environ[f"{kind.upper()}_PUBLISHING_ATTEMPT"]
                   if kind == "source":
                       expected.update(environments=environments, state_key=os.environ["STATE_KEY"])
                   expected["files"] = sorted(set(files) - {manifest})
