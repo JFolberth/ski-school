@@ -33,8 +33,10 @@ not successful ingestion. See the [diagram legend and sources](diagrams/README.m
 
 Registry, Foundry and global Front Door diagnostics and the frontend environment
 consume Log Analytics; gateway telemetry can use both workspaces. The global
-root enables health-probe logs and metrics, not Front Door access or WAF logs;
-see [global telemetry](frontdoor.md#health-and-telemetry). Deploy the workspaces
+root enables access, health-probe and WAF log categories plus metrics, with
+native full URL/IP access-log scrubbing; category collection does not deploy
+a WAF. See [global telemetry and its privacy/cost limits](frontdoor.md#health-and-telemetry).
+Deploy the workspaces
 before configuring those consumers. A location, retention, access, or removal
 change can affect downstream diagnostics and telemetry. Inspect all consumers,
 state and the proposed plan before changes; a separate state does not protect
