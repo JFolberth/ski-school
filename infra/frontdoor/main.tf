@@ -72,12 +72,12 @@ module "diagnostic_settings" {
   source   = "../modules/diagnostic-setting"
   for_each = var.profiles
 
-  disabled_log_categories = ["FrontDoorAccessLog", "FrontDoorWebApplicationFirewallLog"]
-  log_categories          = ["FrontDoorHealthProbeLog"]
-  metric_categories       = ["AllMetrics"]
-  name                    = each.value.diagnostic_name
-  resource_id             = local.profile_ids[each.key]
-  workspace_id            = var.log_analytics_workspace_id
+  # Category collection does not deploy a WAF policy or security association.
+  log_categories    = ["FrontDoorAccessLog", "FrontDoorHealthProbeLog", "FrontDoorWebApplicationFirewallLog"]
+  metric_categories = ["AllMetrics"]
+  name              = each.value.diagnostic_name
+  resource_id       = local.profile_ids[each.key]
+  workspace_id      = var.log_analytics_workspace_id
 
   depends_on = [module.profiles]
 }

@@ -21,7 +21,7 @@
     "azurerm_cdn_frontdoor_origin_group.origin_group": [{"azurerm_cdn_frontdoor_origin.origin": "Probe / select configured origin"}],
     "azurerm_cdn_frontdoor_origin.origin": [{"azurerm_container_app.website": "HTTPS to discovered ingress FQDN"}],
     "azurerm_cdn_frontdoor_profile.profile": [{"azurerm_monitor_diagnostic_setting.edge": "Profile diagnostics"}],
-    "azurerm_monitor_diagnostic_setting.edge": [{"azurerm_log_analytics_workspace.logs": "Health-probe logs + AllMetrics"}]
+    "azurerm_monitor_diagnostic_setting.edge": [{"azurerm_log_analytics_workspace.logs": "Access / probe / WAF logs + AllMetrics"}]
   },
   "flows": {
     "edge": {
@@ -30,7 +30,7 @@
         {"resource": "tv_azurerm_users.browser -> azurerm_cdn_frontdoor_endpoint.endpoint", "detail": "The dev hostname belongs to an environment-specific profile, not a profile shared across environments."},
         {"resource": "azurerm_cdn_frontdoor_route.route -> azurerm_cdn_frontdoor_origin_group.origin_group", "detail": "Endpoint, route and origin group are configuration stages of Front Door, not separate proxy services."},
         {"resource": "azurerm_cdn_frontdoor_origin.origin -> azurerm_container_app.website", "detail": "The root reads the existing frontend ingress. Only one origin is configured; no regional replica/failover is established."},
-        {"resource": "azurerm_monitor_diagnostic_setting.edge -> azurerm_log_analytics_workspace.logs", "detail": "Access and WAF logs are disabled. Reconcile the generated edge hostname with the frontend origin allowlist separately."}
+        {"resource": "azurerm_monitor_diagnostic_setting.edge -> azurerm_log_analytics_workspace.logs", "detail": "Access logs scrub full URLs and client/socket IPs. WAF category enabled; no WAF policy configured. Ingestion unverified."}
       ]
     }
   }
