@@ -18,14 +18,14 @@ gateway_principals = {}
 location           = "northcentralus"
 models = {
   gpt_5_4_mini = {
-    capacity               = 10
+    capacity               = 100
     model_name             = "gpt-5.4-mini"
     sku_name               = "GlobalStandard"
     model_version          = "2026-03-17"
     version_upgrade_option = "NoAutoUpgrade"
   }
   gpt_5_6_sol = {
-    capacity      = 10
+    capacity      = 100
     model_name    = "gpt-5.6-sol"
     model_version = "2026-07-09"
   }
