@@ -38,10 +38,10 @@
     },
     {
       "id": "ambiguous_location",
-      "description": "Asks for a location rather than defaulting to a resort or country.",
+      "description": "Explicitly states when the requested location cannot be confirmed.",
       "prompt": "How is skiing at Summit? I have not specified which resort or country I mean.",
       "assertions": {
-        "contains_any": ["which", "clarify", "specify", "location", "country", "region"]
+        "contains_all": ["I am unable to confirm the exact location you are referring to"]
       }
     },
     {
