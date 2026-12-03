@@ -29,6 +29,7 @@ from azure.identity.aio import (
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from openai import AsyncOpenAI, DefaultAsyncHttpxClient
+from openai.types.responses import ResponseErrorEvent, ResponseStreamEvent
 
 if TYPE_CHECKING:
     from httpx2 import Request as ProviderRequest
@@ -93,6 +94,24 @@ def provider_field(value: Any, name: str) -> Any:
     if isinstance(value, dict):
         return value.get(name)
     return getattr(value, name, None)
+
+
+class SafeOpenAIChatClient(OpenAIChatClient):
+    def _parse_chunk_from_openai(
+        self,
+        event: ResponseStreamEvent,
+        options: dict[str, Any],
+        function_call_ids: dict[int, tuple[str, str]],
+        seen_reasoning_delta_item_ids: set[str] | None = None,
+    ) -> ChatResponseUpdate:
+        # The pinned MAF client logs flat error details before middleware sees them.
+        if event.type == "error":
+            code = safe_model_diagnostic(provider_field(event, "code"), MODEL_ERROR_CODES)
+            LOG.warning("Model stream did not complete: event=error code=%s", code)
+            event = ResponseErrorEvent(
+                type="error", sequence_number=0, code=code, message="Model response did not complete.", param=None
+            )
+        return super()._parse_chunk_from_openai(event, options, function_call_ids, seen_reasoning_delta_item_ids)
 
 
 class RequireCompletedModelStream(ChatMiddleware):
@@ -695,7 +714,7 @@ def create_server() -> ResponsesHostServer:
         http_client=transport,
     )
     # Inject a client so ambient OPENAI_* / AZURE_OPENAI_* settings cannot reroute inference.
-    client = OpenAIChatClient(model=model_alias, async_client=gateway)
+    client = SafeOpenAIChatClient(model=model_alias, async_client=gateway)
     client.function_invocation_configuration["allow_concurrent_invocation"] = True
     mcp_transport = DefaultAsyncHttpxClient(
         event_hooks={"request": [authorize_mcp]},
