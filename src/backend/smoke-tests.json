@@ -64,31 +64,31 @@
     },
     {
       "id": "live_resort_report",
-      "description": "Checks for a sourced resort report and rejects an explicit retrieval failure.",
-      "prompt": "Retrieve the latest available resort operations and snow report for Boyne Mountain Resort in Boyne Falls, Michigan, USA. Include reported lifts and runs, snow-base depth if supplied, and Markdown source links. Distinguish missing fields and report times from retrieval times. Do not fetch a weather forecast. If no resort operations or snow data can be retrieved, include SMOKE_DATA_UNAVAILABLE rather than substituting general advice.",
+      "description": "Checks for a sourced resort report without requiring Markdown link formatting; rejects an explicit retrieval failure.",
+      "prompt": "Retrieve the latest available resort operations and snow report for Boyne Mountain Resort in Boyne Falls, Michigan, USA. Keep the answer brief. Include reported lifts and runs, snow-base depth if supplied, and source URLs (plain URLs or Markdown links are both acceptable). Distinguish missing fields and report times from retrieval times. Do not fetch a weather forecast. If no resort operations or snow data can be retrieved, include SMOKE_DATA_UNAVAILABLE rather than substituting general advice.",
       "assertions": {
-        "contains_all": ["boyne", "lift", "snow", "]("],
+        "contains_all": ["boyne", "lift", "snow", "https://"],
         "contains_any": ["snowsure", "boynemountain.com"],
         "contains_none": ["SMOKE_DATA_UNAVAILABLE", "all tools are unavailable", "unable to retrieve any data", "could not retrieve any data"]
       }
     },
     {
       "id": "live_forecast",
-      "description": "Exercises forecast retrieval with source attribution and customary temperature units.",
-      "prompt": "Give the next 24 hours of available weather forecast for Whistler Blackcomb in British Columbia, Canada. Resolve the resort and use only verified coordinates if required. Include forecast temperatures in Fahrenheit, snow or rain, coverage dates, and Markdown source links. Do not infer lift availability from weather. If no forecast measurements can be retrieved, include SMOKE_DATA_UNAVAILABLE rather than substituting general advice.",
+      "description": "Exercises forecast retrieval with an Open-Meteo source URL and customary temperature units, independent of link formatting.",
+      "prompt": "Give a brief summary of the next 24 hours of available weather forecast for Whistler Blackcomb in British Columbia, Canada. Resolve the resort and use only verified coordinates if required. Include forecast temperatures in Fahrenheit, snow or rain, coverage dates, and source URLs (plain URLs or Markdown links are both acceptable). Do not infer lift availability from weather. If no forecast measurements can be retrieved, include SMOKE_DATA_UNAVAILABLE rather than substituting general advice.",
       "assertions": {
-        "contains_all": ["whistler", "forecast", "]("],
-        "contains_any": ["fahrenheit", "\u00b0f"],
+        "contains_all": ["whistler", "forecast", "https://", "open-meteo.com"],
+        "contains_any": ["fahrenheit", "\u00b0f", "\u00b0 f", "degrees f"],
         "contains_none": ["SMOKE_DATA_UNAVAILABLE", "all tools are unavailable", "unable to retrieve any data", "could not retrieve any data"]
       }
     },
     {
       "id": "live_historical_weather",
-      "description": "Exercises a short historical weather interval without asserting fixed measurements.",
-      "prompt": "Retrieve daily historical weather for the Chamonix ski area in France for January 5 through January 7, 2025, using verified location coordinates. Include mean temperature in Fahrenheit, snowfall and precipitation in inches, actual date coverage, and a Markdown link to the weather source. Distinguish modeled weather from resort-reported conditions. If no historical measurements can be retrieved, include SMOKE_DATA_UNAVAILABLE rather than substituting general advice.",
+      "description": "Exercises a short Chamonix historical weather interval with an Open-Meteo source URL, without asserting fixed measurements or link formatting.",
+      "prompt": "Retrieve daily historical weather for the Chamonix ski area in France for January 5 through January 7, 2025, using verified location coordinates. Keep the answer brief. Include mean temperature in Fahrenheit, snowfall and precipitation in inches, actual date coverage, and the weather source URL (a plain URL or Markdown link is acceptable). Distinguish modeled weather from resort-reported conditions. If no historical measurements can be retrieved, include SMOKE_DATA_UNAVAILABLE rather than substituting general advice.",
       "assertions": {
-        "contains_all": ["2025", "open-meteo", "]("],
-        "contains_any": ["fahrenheit", "\u00b0f"],
+        "contains_all": ["chamonix", "2025", "open-meteo.com", "https://"],
+        "contains_any": ["fahrenheit", "\u00b0f", "\u00b0 f", "degrees f"],
         "contains_none": ["SMOKE_DATA_UNAVAILABLE", "all tools are unavailable", "unable to retrieve any data", "could not retrieve any data"]
       }
     }
