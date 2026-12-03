@@ -6,7 +6,7 @@
 alias_policy_limits = {
   monthly_cost_usd    = 10
   requests_per_minute = 30
-  tokens_per_minute   = 50000
+  tokens_per_minute   = 100000
 }
 application_insights = {
   application_type    = "web"
