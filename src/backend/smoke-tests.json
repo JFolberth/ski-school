@@ -64,8 +64,8 @@
     },
     {
       "id": "live_resort_report",
-      "description": "Checks for a sourced resort report without requiring Markdown link formatting; rejects an explicit retrieval failure.",
-      "prompt": "Retrieve the latest available resort operations and snow report for Boyne Mountain Resort in Boyne Falls, Michigan, USA. Keep the answer brief. Include reported lifts and runs, snow-base depth if supplied, and source URLs (plain URLs or Markdown links are both acceptable). Distinguish missing fields and report times from retrieval times. Do not fetch a weather forecast. If no resort operations or snow data can be retrieved, include SMOKE_DATA_UNAVAILABLE rather than substituting general advice.",
+      "description": "Accepts sourced preseason, closed, and partial resort reports while rejecting wholly unavailable reports.",
+      "prompt": "Retrieve the latest available resort operations and snow report for Boyne Mountain Resort in Boyne Falls, Michigan, USA. Keep the answer brief. Include reported lifts and runs, snow-base depth if supplied, and source URLs (plain URLs or Markdown links are both acceptable). A retrieved PRE_SEASON or CLOSED status is valid resort data, even when lift/run counts or base depth are unavailable. Report any available snow measurements, including zero, and label missing fields individually without inventing values. Static resort totals or a resort name alone are not retrieved conditions. Distinguish missing fields and report times from retrieval times. Do not fetch a weather forecast. Include SMOKE_DATA_UNAVAILABLE only if no resort status, operations, or snow report data were retrieved at all; do not emit or quote that marker for a retrieved preseason, closed, or partial report. Do not substitute general advice for a wholly unavailable report.",
       "assertions": {
         "contains_all": ["boyne", "lift", "snow", "https://"],
         "contains_any": ["snowsure", "boynemountain.com"],
