@@ -9,6 +9,12 @@ metadata; the Front Door profile and endpoint are configured as `global`.
 
 ## Azure diagram
 
+The generated HTML/SVG still show the previous diagnostic categories. The
+annotation source is updated, but regeneration is pending because the pinned
+renderer dependencies could not be downloaded. Use
+[Health and telemetry](#health-and-telemetry) for the current logging and
+scrubbing configuration.
+
 [Open interactive HTML diagram](diagrams/frontdoor.html)
 
 [![Front Door endpoint, routing configuration, single frontend origin and logging destination](diagrams/frontdoor.svg)](diagrams/frontdoor.html)
@@ -95,12 +101,62 @@ not check the agent or model, so the probe is not end-to-end readiness. See
 Microsoft's [health-probe behavior](https://learn.microsoft.com/en-us/azure/frontdoor/health-probes).
 
 Each profile's [diagnostic setting](../infra/frontdoor/main.tf) enables
-`FrontDoorHealthProbeLog` and `AllMetrics` to the existing Log Analytics
-workspace, and explicitly disables `FrontDoorAccessLog` and
-`FrontDoorWebApplicationFirewallLog`. This is not access or WAF request
-logging, nor proof that telemetry is arriving. See
+`FrontDoorAccessLog`, `FrontDoorHealthProbeLog`,
+`FrontDoorWebApplicationFirewallLog` and `AllMetrics` to the existing Log
+Analytics workspace. These are explicit categories, not unrestricted
+`allLogs` capture. No WAF policy or security-policy association is configured:
+enabling the WAF log category does **not** deploy or enable a WAF, and WAF
+events require an associated policy and matching requests. Configuration is
+not proof that telemetry is arriving. See
 [Front Door monitoring](https://learn.microsoft.com/en-us/azure/frontdoor/front-door-diagnostics)
 and the [diagnostic setting contract](https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/2021-05-01-preview/diagnosticsettings).
+
+### Privacy, access and cost
+
+Access logs normally expose full URLs, including query strings, and client and
+socket IP addresses. The [profile module](../infra/modules/frontdoor-profile/main.tf)
+requires native log scrubbing with `RequestUri` and `RequestIPAddress` rules:
+full `RequestUri`/`OriginUrl` and `ClientIp`/`SocketIp` values are replaced with
+`****` in access logs. URL paths and IP-based troubleshooting are therefore
+unavailable; status, latency and `TrackingReference` remain useful. This is
+not blanket anonymization: other fields such as referrer and user agent remain,
+and Microsoft retains IP addresses in internal logs for security. Do not send
+secrets or user content in URLs or headers. See
+[access-log fields](https://learn.microsoft.com/en-us/azure/frontdoor/monitor-front-door#access-log)
+and [native scrubbing behavior](https://learn.microsoft.com/en-us/azure/frontdoor/sensitive-data-protection).
+
+Profile access-log scrubbing is not a WAF log-scrubbing policy. WAF logs can
+expose request URIs, IPs, rule/action/policy names, and matched request values,
+including sensitive header, cookie or body values. Before adding any WAF
+policy or association, separately review and configure
+[WAF scrubbing](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-sensitive-data-protection-frontdoor);
+this change does not implement it. See [WAF log fields](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-front-door-monitor#logs-and-diagnostics).
+
+The existing [Logging configuration](logging.md) remains unchanged: dev uses
+30-day workspace retention with immediate purge at 30 days, disabled local
+authentication, resource-or-workspace permissions, and public ingestion/query
+endpoints. No dedicated edge-log role or network isolation is added. Review
+inherited resource and workspace readers before deployment; resource-context
+permissions can allow resource readers to query associated logs without a
+workspace role. Table retention overrides and live role assignments have not
+been inspected. See [log access](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/manage-access)
+and [retention](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/data-retention-configure).
+
+Access logs record every request, so volume grows with traffic. Only the three
+selected log categories are exported, with no new destination or extended
+retention, but this is **not a spending cap**. The shared workspace uses
+`PerGB2018`; no ingestion cap, sampling, budget or cost alert is configured by
+this change. Front Door's [monitoring reference](https://learn.microsoft.com/en-us/azure/frontdoor/monitor-front-door-reference#resource-logs)
+lists export costs for these categories and no Basic plan or ingestion-time
+transformation support. Account for applicable export, Log Analytics ingestion
+and retention charges using current [Azure Monitor pricing](https://azure.microsoft.com/en-us/pricing/details/monitor/).
+Traffic volume and effective rates have not been measured, so no cost estimate
+is asserted; shorter retention does not limit ingestion charges.
+
+After an approved deployment, verify new access records contain `****` in all
+four targeted fields and still include status, latency and correlation data.
+Check category arrival and billable volume without exporting raw records.
+Local validation alone cannot prove live scrubbing, retention or ingestion.
 
 ## State and delivery
 
@@ -122,9 +178,11 @@ for state, prerequisites and approval requirements.
 
 The Front Door modules specify `Microsoft.Cdn` API `2026-10-01` and the root
 locks [AzAPI 2.14.0](../infra/frontdoor/.terraform.lock.hcl). The
+[profile contract](https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/2026-10-01/profiles#profilescrubbingrules)
+documents the configured log-scrubbing fields, also present in the
+[provider's embedded schema](https://github.com/Azure/terraform-provider-azapi/blob/v2.14.0/internal/azure/generated/cdn_0/microsoft.cdn/2026-10-01/types.json).
+Schema validation remains enabled. The
 [versioned AzAPI resource reference](https://registry.terraform.io/providers/Azure/azapi/2.14.0/docs/resources/resource)
-describes provider behavior, but a matching official `2026-10-01` Front Door
-resource contract could not be verified in the accessible Microsoft Learn
-references. Confirm that contract and provider compatibility before relying
-on these settings; service guidance above is not a substitute for that API
-contract.
+describes provider behavior. Other Front Door resource contracts were not
+revalidated for this diagnostics-only change; local checks do not establish
+successful deployment or service behavior.
